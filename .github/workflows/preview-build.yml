@@ -1,0 +1,85 @@
+name: Preview Build (UI)
+
+on:
+  push:
+    branches:
+      - 'ui/modern-redesign'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          lfs: true
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          sdkmanager --licenses <<< $'y\ny\ny\ny\ny\ny\ny\ny' || true
+          sdkmanager "platforms;android-37" "build-tools;36.0.0" "ndk;28.0.13004108" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Add .uitest applicationId suffix (side-by-side preview)
+        run: |
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path('app/build.gradle.kts')
+          s = p.read_text()
+          needle = 'getByName("debug") {'
+          assert needle in s
+          s = s.replace(needle, needle + '\n      applicationIdSuffix = ".uitest"', 1)
+          p.write_text(s)
+          print('suffix added')
+          PY
+          grep -n 'applicationIdSuffix = ".uitest"' app/build.gradle.kts
+
+      - name: Assemble preview APK
+        run: ./gradlew :app:assemblePlayProdDebug --stacktrace
+
+      - name: Collect APK
+        run: |
+          mkdir -p preview-out
+          find app/build/outputs/apk -name '*.apk' -print
+          APK=$(find app/build/outputs/apk -name '*universal*.apk' | head -1)
+          if [ -z "$APK" ]; then APK=$(find app/build/outputs/apk -name '*arm64*.apk' | head -1); fi
+          if [ -z "$APK" ]; then APK=$(find app/build/outputs/apk -name '*.apk' | head -1); fi
+          echo "Chosen APK: $APK"
+          cp "$APK" preview-out/signal-ui-preview.apk
+          ls -lh preview-out/
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: signal-ui-preview
+          path: preview-out/signal-ui-preview.apk
+
+      - name: Publish prerelease with APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="preview-ui-${{ github.run_number }}"
+          gh release create "$TAG" preview-out/signal-ui-preview.apk \
+            --title "Signal UI preview $TAG" \
+            --notes "Side-by-side preview build (applicationId org.thoughtcrime.securesms.uitest) from branch ui/modern-redesign. Does not replace official Signal." \
+            --prerelease
+
+      - name: Unit tests (non-blocking)
+        continue-on-error: true
+        run: ./gradlew :app:testPlayProdReleaseUnitTest --tests "*NotificationStateTest*" --tests "*ConversationDataTest*" --stacktrace
