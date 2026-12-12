@@ -82,7 +82,7 @@ fun MainFloatingActionButtons(
   val shadowElevation: Dp = remember(navigationType) {
     when (navigationType) {
       NavigationType.RAIL -> 0.dp
-      NavigationType.BAR -> 4.dp
+      NavigationType.BAR -> 8.dp
     }
   }
 
@@ -233,10 +233,10 @@ private fun MainFloatingActionButton(
 ) {
   FilledTonalIconButton(
     onClick = onClick,
-    shape = RoundedCornerShape(18.dp),
+    shape = RoundedCornerShape(percent = 50),
     modifier = modifier
       .size(ACTION_BUTTON_SIZE)
-      .shadow(shadowElevation, RoundedCornerShape(18.dp)),
+      .shadow(shadowElevation, RoundedCornerShape(percent = 50)),
     enabled = true,
     colors = colors
   ) {

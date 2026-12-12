@@ -17,6 +17,8 @@ public class ConversationReader extends ThreadTable.StaticReader {
   public static final String[] FILTER_FOOTER_COLUMNS      = { "header", "show_tip" };
   public static final String[] PINNED_HEADER              = { Conversation.Type.PINNED_HEADER.toString() };
   public static final String[] UNPINNED_HEADER            = { Conversation.Type.UNPINNED_HEADER.toString() };
+  public static final String[] GROUP_HEADER               = { Conversation.Type.GROUP_HEADER.toString() };
+  public static final String[] CONTACT_HEADER             = { Conversation.Type.CONTACT_HEADER.toString() };
 
   public static final long TYPE_NONE     = 0x0;
   public static final long TYPE_SHOW_TIP = 0x1;

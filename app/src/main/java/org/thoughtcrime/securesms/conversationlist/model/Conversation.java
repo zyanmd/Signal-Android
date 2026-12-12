@@ -48,5 +48,7 @@ public class Conversation {
     CHAT_FOLDER_EMPTY,
     ARCHIVED_EMPTY,
     EMPTY,
+    GROUP_HEADER,
+    CONTACT_HEADER,
   }
 }

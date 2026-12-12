@@ -3,6 +3,7 @@
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:shape="rectangle">
 
-    <corners android:radius="14dp" />
+    <corners android:radius="999dp" />
     <solid android:color="@color/signal_colorSurface1" />
+    <stroke android:width="1dp" android:color="@color/signal_colorOutline_38" />
 </shape>

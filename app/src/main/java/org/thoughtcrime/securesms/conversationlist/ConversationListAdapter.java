@@ -118,7 +118,7 @@ class ConversationListAdapter extends ListAdapter<Conversation, RecyclerView.Vie
       v.setLayoutParams(new FrameLayout.LayoutParams(1, ViewUtil.dpToPx(100)));
       return new PlaceholderViewHolder(v);
     } else if (viewType == TYPE_HEADER) {
-      View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.dsl_section_header, parent, false);
+      View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.conversation_list_section_header, parent, false);
       return new HeaderViewHolder(v);
     } else if (viewType == TYPE_EMPTY_ARCHIVED) {
       View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.conversation_list_archived_empty_state, parent, false);
@@ -186,6 +186,12 @@ class ConversationListAdapter extends ListAdapter<Conversation, RecyclerView.Vie
         case UNPINNED_HEADER:
           casted.headerText.setText(R.string.conversation_list__chats);
           break;
+        case GROUP_HEADER:
+          casted.headerText.setText(R.string.ContactsCursorLoader_groups);
+          break;
+        case CONTACT_HEADER:
+          casted.headerText.setText(R.string.ContactsCursorLoader_contacts);
+          break;
         default:
           throw new IllegalArgumentException();
       }
@@ -248,6 +254,8 @@ class ConversationListAdapter extends ListAdapter<Conversation, RecyclerView.Vie
     switch (conversation.getType()) {
       case PINNED_HEADER:
       case UNPINNED_HEADER:
+      case GROUP_HEADER:
+      case CONTACT_HEADER:
         return TYPE_HEADER;
       case ARCHIVED_FOOTER:
         return TYPE_ACTION;

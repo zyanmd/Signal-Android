@@ -8,6 +8,7 @@ package org.thoughtcrime.securesms.main
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
@@ -30,7 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -67,10 +71,19 @@ fun MainNavigationBar(
   state: MainNavigationBarState,
   onDestinationSelected: (MainListRoute) -> Unit
 ) {
+  // Floating iOS-style bubble: detached pill with margins, Signal surface
+  // color, subtle outline and shadow. Navigation logic is unchanged.
+  val bubbleShape = RoundedCornerShape(percent = 50)
   NavigationBar(
     containerColor = SignalTheme.colors.colorSurface2,
     contentColor = MaterialTheme.colorScheme.onSurface,
-    modifier = Modifier.height(if (state.compact) 48.dp else 80.dp),
+    tonalElevation = 0.dp,
+    modifier = Modifier
+      .padding(horizontal = 16.dp, vertical = 8.dp)
+      .shadow(elevation = 8.dp, shape = bubbleShape)
+      .clip(bubbleShape)
+      .border(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant, shape = bubbleShape)
+      .height(if (state.compact) 56.dp else 76.dp),
     windowInsets = WindowInsets(0, 0, 0, 0)
   ) {
     state.destinations.forEach { destination ->
@@ -96,6 +109,13 @@ fun MainNavigationBar(
         onClick = {
           onDestinationSelected(destination)
         },
+        colors = NavigationBarItemDefaults.colors(
+          selectedIconColor = MaterialTheme.colorScheme.onSurface,
+          selectedTextColor = MaterialTheme.colorScheme.onSurface,
+          indicatorColor = SignalTheme.colors.colorSurface3,
+          unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+          unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
         modifier = Modifier.drawNavigationBarBadge(count = badgeCount, compact = state.compact)
       )
     }

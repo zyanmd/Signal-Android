@@ -1174,6 +1174,54 @@ class ThreadTable(context: Context, databaseHelper: SignalDatabase) : DatabaseTa
     return readableDatabase.rawQuery(query, null)
   }
 
+  /**
+   * Unpinned, unarchived conversations split by kind for the Grup/Kontak
+   * sections in the conversation list. A conversation counts as a group when
+   * its recipient has a group id (GV1/GV2/MMS group); everything else
+   * (individuals, Note to Self, distribution lists, call links) is a contact.
+   * Ordering within each section stays recency-first, same as before.
+   */
+  fun getUnarchivedConversationListByGroup(conversationFilter: ConversationFilter, groups: Boolean, offset: Long, limit: Long, chatFolder: ChatFolderRecord): Cursor {
+    val folderQuery = chatFolder.toQuery()
+    val filterQuery = conversationFilter.toQuery()
+    val groupQuery = if (groups) {
+      "${RecipientTable.TABLE_NAME}.${RecipientTable.GROUP_ID} NOT NULL"
+    } else {
+      "${RecipientTable.TABLE_NAME}.${RecipientTable.GROUP_ID} IS NULL"
+    }
+    val where = "$ARCHIVED = 0 AND $PINNED_ORDER IS NULL AND $MEANINGFUL_MESSAGES != 0 AND $groupQuery $filterQuery $folderQuery"
+
+    val query = createQuery(where, offset, limit, preferPinned = false)
+
+    return readableDatabase.rawQuery(query, null)
+  }
+
+  fun getUnarchivedConversationListCountByGroup(conversationFilter: ConversationFilter, groups: Boolean, chatFolder: ChatFolderRecord): Int {
+    val folderQuery = chatFolder.toQuery()
+    val filterQuery = conversationFilter.toQuery()
+    val groupQuery = if (groups) {
+      "${RecipientTable.TABLE_NAME}.${RecipientTable.GROUP_ID} NOT NULL"
+    } else {
+      "${RecipientTable.TABLE_NAME}.${RecipientTable.GROUP_ID} IS NULL"
+    }
+
+    val query =
+      """
+      SELECT COUNT(*)
+      FROM $TABLE_NAME
+        LEFT OUTER JOIN ${RecipientTable.TABLE_NAME} ON $TABLE_NAME.$RECIPIENT_ID = ${RecipientTable.TABLE_NAME}.${RecipientTable.ID}
+      WHERE
+        $TABLE_NAME.$ACTIVE = 1 AND
+        $ARCHIVED = 0 AND
+        $PINNED_ORDER IS NULL AND
+        $MEANINGFUL_MESSAGES != 0 AND
+        $groupQuery
+        $filterQuery
+        $folderQuery
+      """
+    return readableDatabase.rawQuery(query, null).readToSingleInt(0)
+  }
+
   fun getArchivedConversationListCount(conversationFilter: ConversationFilter): Int {
     val filterQuery = conversationFilter.toQuery()
     return readableDatabase

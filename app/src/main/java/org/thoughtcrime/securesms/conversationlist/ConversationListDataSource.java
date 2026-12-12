@@ -182,6 +182,8 @@ public abstract class ConversationListDataSource implements PagedDataSource<Long
     private int pinnedCount;
     private int archivedCount;
     private int unpinnedCount;
+    private int groupCount;
+    private int contactCount;
 
     UnarchivedConversationListDataSource(@NonNull ChatFolderRecord chatFolder, @NonNull ConversationFilter conversationFilter, boolean showConversationFooterTip) {
       super(chatFolder, conversationFilter, showConversationFooterTip);
@@ -194,84 +196,112 @@ public abstract class ConversationListDataSource implements PagedDataSource<Long
       pinnedCount   = threadTable.getPinnedConversationListCount(conversationFilter, chatFolder);
       archivedCount = threadTable.getArchivedConversationListCount(conversationFilter);
       unpinnedCount = unarchivedCount - pinnedCount;
+      groupCount    = threadTable.getUnarchivedConversationListCountByGroup(conversationFilter, true, chatFolder);
+      contactCount  = threadTable.getUnarchivedConversationListCountByGroup(conversationFilter, false, chatFolder);
       totalCount    = unarchivedCount;
 
       if (chatFolder.getFolderType() == ChatFolderRecord.FolderType.ALL && archivedCount != 0) {
         totalCount++;
       }
 
-      if (!RemoteConfig.getInlinePinnedChats() && pinnedCount != 0) {
-        if (unpinnedCount != 0) {
-          totalCount += 2;
-        } else {
-          totalCount += 1;
-        }
+      if (hasPinnedHeader()) {
+        totalCount++;
+      }
+
+      if (hasGroupHeader()) {
+        totalCount++;
+      }
+
+      if (hasContactHeader()) {
+        totalCount++;
       }
 
       return totalCount;
     }
 
+    /**
+     * The list is a sequence of segments: [pinned header] pinned chats,
+     * [Grup header] group chats, [Kontak header] contact chats, archived
+     * footer, clear-filter footer. Headers only exist for non-empty
+     * sections. Walking the segments keeps paging offsets correct no
+     * matter where a page starts.
+     */
     @Override
     protected Cursor getCursor(long offset, long limit) {
-      List<Cursor> cursors       = new ArrayList<>(5);
-      long         originalLimit = limit;
+      getTotalCount();
 
-      if (!RemoteConfig.getInlinePinnedChats() && offset == 0 && hasPinnedHeader()) {
-        MatrixCursor pinnedHeaderCursor = new MatrixCursor(ConversationReader.HEADER_COLUMN);
-        pinnedHeaderCursor.addRow(ConversationReader.PINNED_HEADER);
-        cursors.add(pinnedHeaderCursor);
-        limit--;
+      List<Segment> segments = new ArrayList<>(8);
+
+      if (hasPinnedHeader()) {
+        segments.add(Segment.header(ConversationReader.PINNED_HEADER));
+      }
+      if (pinnedCount > 0) {
+        segments.add(new Segment(pinnedCount, (segmentOffset, segmentLimit) ->
+            threadTable.getUnarchivedConversationList(conversationFilter, true, segmentOffset, segmentLimit, chatFolder)));
+      }
+      if (hasGroupHeader()) {
+        segments.add(Segment.header(ConversationReader.GROUP_HEADER));
+      }
+      if (groupCount > 0) {
+        segments.add(new Segment(groupCount, (segmentOffset, segmentLimit) ->
+            threadTable.getUnarchivedConversationListByGroup(conversationFilter, true, segmentOffset, segmentLimit, chatFolder)));
+      }
+      if (hasContactHeader()) {
+        segments.add(Segment.header(ConversationReader.CONTACT_HEADER));
+      }
+      if (contactCount > 0) {
+        segments.add(new Segment(contactCount, (segmentOffset, segmentLimit) ->
+            threadTable.getUnarchivedConversationListByGroup(conversationFilter, false, segmentOffset, segmentLimit, chatFolder)));
+      }
+      if (hasArchivedFooter()) {
+        segments.add(new Segment(1, (segmentOffset, segmentLimit) -> {
+          MatrixCursor archivedFooterCursor = new MatrixCursor(ConversationReader.ARCHIVED_COLUMNS);
+          archivedFooterCursor.addRow(ConversationReader.createArchivedFooterRow(archivedCount));
+          return archivedFooterCursor;
+        }));
+      }
+      if (hasConversationFilterFooter()) {
+        segments.add(new Segment(1, (segmentOffset, segmentLimit) -> {
+          MatrixCursor conversationFilterFooter = new MatrixCursor(ConversationReader.FILTER_FOOTER_COLUMNS);
+          conversationFilterFooter.addRow(ConversationReader.createConversationFilterFooterRow(showConversationFooterTip));
+          return conversationFilterFooter;
+        }));
       }
 
-      Cursor pinnedCursor = threadTable.getUnarchivedConversationList(conversationFilter, true, offset, limit, chatFolder);
-      cursors.add(pinnedCursor);
-      limit -= pinnedCursor.getCount();
+      List<Cursor> cursors   = new ArrayList<>(segments.size());
+      long         remaining = limit > 0 ? limit : Long.MAX_VALUE;
+      long         skip      = offset;
 
-      if (!RemoteConfig.getInlinePinnedChats() && offset == 0 && hasUnpinnedHeader()) {
-        MatrixCursor unpinnedHeaderCursor = new MatrixCursor(ConversationReader.HEADER_COLUMN);
-        unpinnedHeaderCursor.addRow(ConversationReader.UNPINNED_HEADER);
-        cursors.add(unpinnedHeaderCursor);
-        limit--;
-      }
-
-      long   unpinnedOffset = Math.max(0, offset - pinnedCount - getHeaderOffset());
-      Cursor unpinnedCursor = threadTable.getUnarchivedConversationList(conversationFilter, false, unpinnedOffset, limit, chatFolder);
-      cursors.add(unpinnedCursor);
-
-      boolean shouldInsertConversationFilterFooter = offset + originalLimit >= totalCount && hasConversationFilterFooter();
-      boolean shouldInsertArchivedFooter = offset + originalLimit >= totalCount - (shouldInsertConversationFilterFooter ? 1 : 0) && hasArchivedFooter();
-      if (shouldInsertArchivedFooter) {
-        MatrixCursor archivedFooterCursor = new MatrixCursor(ConversationReader.ARCHIVED_COLUMNS);
-        archivedFooterCursor.addRow(ConversationReader.createArchivedFooterRow(archivedCount));
-        cursors.add(archivedFooterCursor);
-      }
-
-      if (shouldInsertConversationFilterFooter) {
-        MatrixCursor conversationFilterFooter = new MatrixCursor(ConversationReader.FILTER_FOOTER_COLUMNS);
-        conversationFilterFooter.addRow(ConversationReader.createConversationFilterFooterRow(showConversationFooterTip));
-        cursors.add(conversationFilterFooter);
+      for (Segment segment : segments) {
+        if (remaining <= 0) {
+          break;
+        }
+        if (skip >= segment.size) {
+          skip -= segment.size;
+          continue;
+        }
+        long take = Math.min(segment.size - skip, remaining);
+        cursors.add(segment.factory.create(skip, take));
+        remaining -= take;
+        skip = 0;
       }
 
       return new MergeCursor(cursors.toArray(new Cursor[]{}));
     }
 
     @VisibleForTesting
-    int getHeaderOffset() {
-      if (RemoteConfig.getInlinePinnedChats()) {
-        return 0;
-      } else {
-        return (hasPinnedHeader() ? 1 : 0) + (hasUnpinnedHeader() ? 1 : 0);
-      }
-    }
-
-    @VisibleForTesting
     boolean hasPinnedHeader() {
-      return pinnedCount != 0;
+      return !RemoteConfig.getInlinePinnedChats() && pinnedCount != 0;
     }
 
     @VisibleForTesting
-    boolean hasUnpinnedHeader() {
-      return hasPinnedHeader() && unpinnedCount != 0;
+    boolean hasGroupHeader() {
+      return groupCount != 0;
+    }
+
+    @VisibleForTesting
+    boolean hasContactHeader() {
+      return contactCount != 0;
     }
 
     @VisibleForTesting
@@ -281,6 +311,28 @@ public abstract class ConversationListDataSource implements PagedDataSource<Long
 
     boolean hasConversationFilterFooter() {
       return totalCount >= 1 && conversationFilter != ConversationFilter.OFF;
+    }
+
+    private interface SegmentCursorFactory {
+      Cursor create(long segmentOffset, long segmentLimit);
+    }
+
+    private static final class Segment {
+      final long                 size;
+      final SegmentCursorFactory factory;
+
+      Segment(long size, @NonNull SegmentCursorFactory factory) {
+        this.size    = size;
+        this.factory = factory;
+      }
+
+      static Segment header(@NonNull String[] row) {
+        return new Segment(1, (segmentOffset, segmentLimit) -> {
+          MatrixCursor headerCursor = new MatrixCursor(ConversationReader.HEADER_COLUMN);
+          headerCursor.addRow(row);
+          return headerCursor;
+        });
+      }
     }
   }
 }

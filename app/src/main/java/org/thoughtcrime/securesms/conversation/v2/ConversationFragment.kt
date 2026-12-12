@@ -1615,6 +1615,13 @@ class ConversationFragment :
 
   private fun observeConversationThread() {
     var firstRender = true
+
+    // Only surface the loading state if the first page is actually slow
+    // (e.g. a huge unread backlog), so fast opens never flash it.
+    val loadingOverlay = binding.conversationLoadingOverlay
+    val showLoadingOverlay = Runnable { if (firstRender) loadingOverlay.isVisible = true }
+    val loadingHandler = Handler(Looper.getMainLooper())
+    loadingHandler.postDelayed(showLoadingOverlay, 300)
     disposables += viewModel
       .conversationThreadState
       .subscribeOn(Schedulers.io())
@@ -1642,6 +1649,8 @@ class ConversationFragment :
 
           if (firstRender) {
             firstRender = false
+            loadingHandler.removeCallbacks(showLoadingOverlay)
+            loadingOverlay.isVisible = false
             doAfterSettledLayout {
               SignalLocalMetrics.ConversationOpen.onRenderFinished()
               (context as? MainActivity)?.onFirstRender()

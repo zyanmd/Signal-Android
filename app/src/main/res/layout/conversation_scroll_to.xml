@@ -9,14 +9,14 @@
 
     <ImageButton
         android:id="@+id/conversation_scroll_to_button"
-        android:layout_width="36dp"
-        android:layout_height="36dp"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
         android:layout_gravity="bottom|center"
         android:layout_marginTop="9dp"
         android:layout_marginBottom="4dp"
         android:background="@drawable/scroll_to_bottom_background_normal"
         android:contentDescription="@string/conversation_fragment__scroll_to_the_bottom_content_description"
-        android:elevation="1dp"
+        android:elevation="4dp"
         android:scaleType="center"
         app:tint="@color/conversation_scroll_to_bottom_foreground_color"
         tools:src="@drawable/ic_chevron_down_20" />

@@ -445,7 +445,7 @@ class MainActivity :
         val navBarColor = when {
           isSplitPane -> SignalTheme.colors.colorSurface1.toArgb()
           isConversationFullscreen -> Color.Transparent.toArgb()
-          else -> ContextCompat.getColor(context, CoreUiR.color.signal_colorSurface2)
+          else -> ContextCompat.getColor(context, CoreUiR.color.signal_colorSurface)
         }
 
         LaunchedEffect(isDarkTheme, navBarColor) {
@@ -643,11 +643,10 @@ class MainActivity :
         }
 
         if (navigationType == NavigationType.BAR && mainToolbarState.mode == MainToolbarMode.FULL) {
-          Column(
-            modifier = Modifier
-              .clip(contentLayoutData.navigationBarShape)
-              .background(color = SignalTheme.colors.colorSurface2)
-          ) {
+          // No full-width background: the navigation bar floats as a bubble
+          // over the list surface. Content sits above it in this column, so
+          // nothing is hidden behind the pill.
+          Column {
             MainNavigationBar(
               state = mainNavigationState,
               onDestinationSelected = mainNavigationCallback
