@@ -83,3 +83,5 @@ jobs:
       - name: Unit tests (non-blocking)
         continue-on-error: true
         run: ./gradlew :app:testPlayProdReleaseUnitTest --tests "*NotificationStateTest*" --tests "*ConversationDataTest*" --stacktrace
+
+# Trigger preview build after enabling Actions on fork
