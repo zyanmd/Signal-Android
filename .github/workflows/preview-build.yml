@@ -25,6 +25,13 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Install SDK packages (preinstalled SDK)
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" || true
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;28.0.13004108" "cmake;3.22.1" || echo "::warning::sdkmanager install failed"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
@@ -43,7 +50,9 @@ jobs:
           grep -n 'applicationIdSuffix = ".uitest"' app/build.gradle.kts
 
       - name: Assemble preview APK
-        run: ./gradlew :app:assemblePlayProdDebug --stacktrace
+        run: |
+          set -o pipefail
+          ./gradlew :app:assemblePlayProdDebug --stacktrace 2>&1 | tee build.log || { echo "::error::$(grep -E 'FAILED|error:|What went wrong|Could not|SDK location|NDK|e: ' build.log | head -30 | tr '\n' ' | ')"; tail -100 build.log; exit 1; }
 
       - name: Collect APK
         run: |
@@ -75,5 +84,3 @@ jobs:
       - name: Unit tests (non-blocking)
         continue-on-error: true
         run: ./gradlew :app:testPlayProdReleaseUnitTest --tests "*NotificationStateTest*" --tests "*ConversationDataTest*" --stacktrace
-
-# Trigger preview build after enabling Actions on fork
