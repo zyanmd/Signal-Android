@@ -52,7 +52,7 @@ jobs:
       - name: Assemble preview APK
         run: |
           set -o pipefail
-          ./gradlew :app:assemblePlayProdDebug --stacktrace 2>&1 | tee build.log || { echo "::error::$(grep -E 'FAILED|error:|What went wrong|Could not|SDK location|NDK|e: ' build.log | head -30 | tr '\n' ' | ')"; tail -100 build.log; exit 1; }
+          ./gradlew :Signal-Android:assemblePlayProdDebug --stacktrace 2>&1 | tee build.log || { echo "::error::$(grep -E 'FAILED|error:|What went wrong|Could not|SDK location|NDK|e: ' build.log | head -30 | tr '\n' ' | ')"; tail -100 build.log; exit 1; }
 
       - name: Collect APK
         run: |
@@ -83,4 +83,4 @@ jobs:
 
       - name: Unit tests (non-blocking)
         continue-on-error: true
-        run: ./gradlew :app:testPlayProdReleaseUnitTest --tests "*NotificationStateTest*" --tests "*ConversationDataTest*" --stacktrace
+        run: ./gradlew :Signal-Android:testPlayProdReleaseUnitTest --tests "*NotificationStateTest*" --tests "*ConversationDataTest*" --stacktrace
