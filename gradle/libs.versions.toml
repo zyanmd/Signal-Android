@@ -4,7 +4,7 @@
 [versions]
 # SDK & Build Versions
 buildTools = "36.0.0"
-compileSdk = "37"
+compileSdk = "36"
 targetSdk = "36"
 minSdk = "23"
 ndk = "28.0.13004108"
